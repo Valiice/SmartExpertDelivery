@@ -1,35 +1,82 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using SmartExpertDelivery.Core;
 using SmartExpertDelivery.Delivery;
 
 namespace SmartExpertDelivery.Windows;
 
 internal sealed class MainWindow : Window
 {
-    private const float MinWidth = 340;
+    public const float DockGap = 8;
+
+    private const string SupportLink = "https://ko-fi.com/valiice";
+    private const float MinWidth = 420;
     private const float IconSize = 32;
-    private const float ListWidth = 360;
-    private const float MaxListHeight = 320;
-    private const float DockGap = 8;
+    private const float ListWidth = 392;
+    private const float MaxListHeight = 640;
+
+    private static readonly Vector4 Purple = new(0.74f, 0.58f, 0.98f, 1f);
+    private static readonly Vector4 Pink = new(0.96f, 0.55f, 0.76f, 1f);
+    private static readonly Vector4 Yellow = new(0.95f, 0.88f, 0.45f, 1f);
+    private static readonly Vector4 Coral = new(0.98f, 0.50f, 0.40f, 1f);
+    private static readonly Vector4 Lime = new(0.72f, 0.86f, 0.36f, 1f);
+    private static readonly Vector4 Support = new(1.0f, 0.35f, 0.35f, 0.9f);
+    private static readonly Vector4 SupportActive = new(1.0f, 0.25f, 0.25f, 1.0f);
+    private static readonly Vector4 SupportHovered = new(1.0f, 0.35f, 0.35f, 0.75f);
 
     private readonly Configuration config;
     private readonly DeliveryRunner runner;
-    private bool showSettings = true;
     private float listHeight = float.MaxValue;
+    private float supportWidth;
+    private bool showKept;
+    private KeepReason only;
+    private string onlyText = string.Empty;
     private CarriedItem? hovered;
-    private Vector2 position;
-    private Vector2 size;
 
     public MainWindow(Configuration config, DeliveryRunner runner)
         : base("Smart Expert Delivery###SmartExpertDeliveryMain", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar)
     {
         this.config = config;
         this.runner = runner;
+        this.Settings = new SettingsWindow(config, runner, this);
         this.SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(MinWidth, 0), MaximumSize = new Vector2(float.MaxValue) };
+    }
+
+    public SettingsWindow Settings { get; }
+
+    public Vector2 DrawnPosition { get; private set; }
+
+    public Vector2 DrawnSize { get; private set; }
+
+    public static Vector4 RuleColor(KeepReason rule) => rule switch
+    {
+        KeepReason.Gearset => Theme.Blue,
+        KeepReason.Materia => Purple,
+        KeepReason.Spiritbond => Pink,
+        KeepReason.Tome => Yellow,
+        KeepReason.Exchange => Theme.Amber,
+        KeepReason.LowerJob => Coral,
+        KeepReason.LockedJob => Lime,
+        KeepReason.Pinned => Theme.Bright,
+        _ => Theme.Muted,
+    };
+
+    public void ShowOnly(KeepReason rule, bool kept)
+    {
+        if (this.only == rule)
+        {
+            this.only = KeepReason.None;
+            return;
+        }
+
+        this.only = rule;
+        this.onlyText = $"only: {ItemText.Describe(rule)}";
+        this.showKept = kept;
     }
 
     public override void PreDraw()
@@ -40,7 +87,7 @@ internal sealed class MainWindow : Window
         {
             var gap = DockGap * ImGuiHelpers.GlobalScale;
             var list = SupplyList.Position;
-            var left = list.X - gap - this.size.X;
+            var left = list.X - gap - this.DrawnSize.X;
             this.Position = new Vector2(left >= 0 ? left : list.X + SupplyList.Width + gap, list.Y);
             this.PositionCondition = ImGuiCond.Always;
         }
@@ -54,7 +101,7 @@ internal sealed class MainWindow : Window
     public override void Update()
     {
         ItemTooltip.Show(this.hovered);
-        ItemTooltip.PlaceBeside(this.position, this.size);
+        ItemTooltip.PlaceBeside(this.DrawnPosition, this.DrawnSize);
         this.hovered = null;
     }
 
@@ -62,11 +109,9 @@ internal sealed class MainWindow : Window
 
     public override void Draw()
     {
-        this.position = ImGui.GetWindowPos();
-        this.size = ImGui.GetWindowSize();
+        this.DrawnPosition = ImGui.GetWindowPos();
+        this.DrawnSize = ImGui.GetWindowSize();
         this.DrawHeader();
-        if (this.showSettings)
-            this.DrawSettings();
 
         if (this.runner.ItemCount == 0)
         {
@@ -74,15 +119,17 @@ internal sealed class MainWindow : Window
             return;
         }
 
+        this.DrawSealSummary();
+        this.DrawTabs();
         var scale = ImGuiHelpers.GlobalScale;
-        if (ImGui.BeginChild("items", new Vector2(ListWidth * scale, Math.Min(this.listHeight, MaxListHeight * scale))))
+        if (ImGui.BeginChild("items", new Vector2(Math.Max(ListWidth * scale, ImGui.GetContentRegionAvail().X), Math.Min(this.listHeight, MaxListHeight * scale))))
         {
-            this.ItemList($"WILL BE DELIVERED ({this.runner.Deliverable.Count})  {this.SealSummary()}", this.runner.Deliverable, Theme.Green, ItemText.Seals);
-            this.ItemList($"KEPT ({this.runner.Kept.Count})", this.runner.Kept, Theme.Blue, ItemText.Reason);
+            this.ItemList(this.showKept ? this.runner.Kept : this.runner.Deliverable);
             this.listHeight = ImGui.GetCursorPosY();
         }
 
         ImGui.EndChild();
+        ImGui.TextColored(Theme.Muted, "Right-click an item to always keep it, or to stop.");
     }
 
     private void DrawHeader()
@@ -100,77 +147,120 @@ internal sealed class MainWindow : Window
         ImGui.PushFont(UiBuilder.IconFont);
         var width = ImGui.CalcTextSize(cog).X + ImGui.CalcTextSize(times).X + (style.FramePadding.X * 4) + style.ItemSpacing.X;
         ImGui.PopFont();
+        if (this.supportWidth > 0)
+            width += this.supportWidth + style.ItemSpacing.X;
+
         ImGui.SameLine(ImGui.GetWindowWidth() - style.WindowPadding.X - width);
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Coffee, "Support", Support, SupportActive, SupportHovered))
+            Dalamud.Utility.Util.OpenLink(SupportLink);
+        this.supportWidth = ImGui.GetItemRectSize().X;
+        ImGui.SameLine();
         if (Theme.HeaderButton(cog, "Keep rules"))
-            this.showSettings = !this.showSettings;
+            this.Settings.Toggle();
         ImGui.SameLine();
         if (Theme.HeaderButton(times, "Hide. /sed brings it back."))
             this.IsOpen = false;
     }
 
-    private void DrawSettings()
+    private void DrawSealSummary()
     {
-        var keep = this.config.Keep;
-        ImGui.TextColored(Theme.Muted, "Open Expert Delivery at your Grand Company and press Deliver.");
-        ImGui.TextColored(Theme.Muted, "Gear matching a rule below stays in your inventory.");
-
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, Theme.Track);
-        ImGui.PushStyleColor(ImGuiCol.CheckMark, Theme.Amber);
-        this.Toggle("Keep gear my lower level jobs can still use", keep.LowerJobs, v => keep.LowerJobs = v, "Kept while any unlocked job that can equip it is below its equip level.");
-        ImGui.Indent();
-        this.Toggle("Also keep gear at a job's current level", keep.SameLevel, v => keep.SameLevel = v, "Level 50 gear is kept while a job that can equip it is exactly level 50.");
-        this.Toggle("Only the best piece per slot", keep.BestOnly, v => keep.BestOnly = v, "Gear is not kept for a job when you own a higher item level piece for the same slot and equip level that it can wear.");
-        ImGui.Unindent();
-        this.Toggle("Keep gear for jobs I have not unlocked", keep.LockedJobs, v => keep.LockedJobs = v, "Counted from the job's starting level. A locked Blue Mage keeps all caster gear.");
-        this.Toggle("Keep tomestone gear", keep.TomeGear, v => keep.TomeGear = v, "Includes the augmented versions.");
-        this.Toggle("Keep gear with materia", keep.Materia, v => keep.Materia = v, "Checked per item: an unmelded copy of the same item is still delivered.");
-        this.Toggle("Keep fully spiritbonded gear", keep.Spiritbond, v => keep.Spiritbond = v, "Gear at 100% spiritbond, so you can extract its materia first.");
-        this.Toggle("Keep gear that is part of a gear set", keep.Gearsets, v => keep.Gearsets = v, "High quality and normal quality count as different items. Spare identical copies are delivered.");
-        this.Toggle("Show the Deliver button on the right", this.config.OverlayOnRight, v => this.config.OverlayOnRight = v, "Moves it to the right corner of the Expert Delivery window, out of the way of other plugins' buttons.");
-        ImGui.PopStyleColor(2);
-        ImGui.Dummy(new Vector2(0, 4 * ImGuiHelpers.GlobalScale));
-    }
-
-    private string SealSummary()
-    {
-        var total = this.runner.SealTotal;
-        var room = PlayerGear.SealRoom;
-        return total > room ? $"{total:N0} seals, only {room:N0} fit under your cap" : $"{total:N0} seals";
-    }
-
-    private void ItemList(string title, IReadOnlyList<DeliveryItem> items, Vector4 color, Func<DeliveryItem, string> pill)
-    {
-        if (items.Count == 0)
+        var count = this.runner.Deliverable.Count;
+        if (count == 0)
             return;
 
+        var total = this.runner.SealTotal;
+        if (this.runner.FitUnderCap < count)
+            ImGui.TextColored(Theme.Amber, $"{total:N0} seals, {this.runner.FitUnderCap} of {count} items fit under your cap");
+        else
+            ImGui.TextColored(Theme.Muted, $"{total:N0} seals");
+    }
+
+    private void DrawTabs()
+    {
+        this.Tab($"WILL BE DELIVERED ({this.runner.Deliverable.Count})", false);
+        ImGui.SameLine(0, 16 * ImGuiHelpers.GlobalScale);
+        this.Tab($"KEPT ({this.runner.Kept.Count})", true);
+        if (this.only == KeepReason.None)
+            return;
+
+        Theme.Pill(this.onlyText, RuleColor(this.only));
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            ImGui.SetTooltip("Click to show everything again.");
+        }
+
+        if (ImGui.IsItemClicked())
+            this.only = KeepReason.None;
+    }
+
+    private void Tab(string label, bool kept)
+    {
+        var active = this.showKept == kept;
+        ImGui.TextColored(active ? Theme.Bright : Theme.Muted, label);
+        if (active)
+            ImGui.GetWindowDrawList().AddLine(ImGui.GetItemRectMin() with { Y = ImGui.GetItemRectMax().Y }, ImGui.GetItemRectMax(), ImGui.GetColorU32(Theme.Bright));
+        if (ImGui.IsItemHovered())
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        if (ImGui.IsItemClicked())
+            this.showKept = kept;
+    }
+
+    private bool Shows(DeliveryItem item) =>
+        this.only == KeepReason.None || item.Reason == this.only || Array.IndexOf(item.RulesOff, this.only) >= 0;
+
+    private void ItemList(IReadOnlyList<DeliveryItem> items)
+    {
         var scale = ImGuiHelpers.GlobalScale;
-        ImGui.TextColored(Theme.Muted, title);
+        var shown = 0;
         foreach (var item in items)
         {
+            if (!this.Shows(item))
+                continue;
+
+            shown++;
             var icon = Services.TextureProvider.GetFromGameIcon(new GameIconLookup(item.Icon, itemHq: item.Entry.Item.Hq)).GetWrapOrEmpty();
             ImGui.BeginGroup();
             ImGui.Image(icon.Handle, new Vector2(IconSize * scale));
             ImGui.SameLine();
             ImGui.BeginGroup();
             ImGui.TextColored(Theme.Bright, item.Name);
-            Theme.Pill(pill(item), color);
+            if (item.Reason == KeepReason.None)
+                Theme.Pill(ItemText.Seals(item), Theme.Green);
+            else
+                Theme.Pill(ItemText.Reason(item), RuleColor(item.Reason));
+            foreach (var rule in item.RulesOff)
+            {
+                var text = ItemText.RuleOff(rule);
+                ImGui.SameLine();
+                if (ImGui.GetCursorPosX() + Theme.PillWidth(text) > ImGui.GetContentRegionMax().X)
+                    ImGui.NewLine();
+                Theme.Pill(text, RuleColor(rule));
+            }
+
             ImGui.EndGroup();
             ImGui.EndGroup();
             if (ImGui.IsItemHovered())
+            {
                 this.hovered = item.Entry.Item;
+                if (ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+                    this.ToggleAlwaysKeep(item);
+            }
+
             ImGui.Dummy(new Vector2(0, 2 * scale));
         }
+
+        if (shown == 0)
+            ImGui.TextColored(Theme.Muted, this.only == KeepReason.None ? "Nothing here." : "Nothing here matches that rule.");
     }
 
-    private void Toggle(string label, bool value, Action<bool> set, string tooltip)
+    private void ToggleAlwaysKeep(DeliveryItem item)
     {
-        if (ImGui.Checkbox(label, ref value))
-        {
-            set(value);
-            this.config.Save();
-        }
-
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(tooltip);
+        var id = item.Entry.Item.ItemId;
+        var pinned = this.config.AlwaysKeep.Add(id);
+        if (!pinned)
+            this.config.AlwaysKeep.Remove(id);
+        this.config.Save();
+        Trace.Event($"{(pinned ? "always keep" : "stop always keeping")} {item.Name} id={id}");
     }
 }

@@ -43,9 +43,13 @@ internal static class Theme
         return clicked;
     }
 
+    private static Vector2 PillPadding => new Vector2(8, 2) * ImGuiHelpers.GlobalScale;
+
+    public static float PillWidth(string text) => ImGui.CalcTextSize(text).X + (PillPadding.X * 2);
+
     public static void Pill(string text, Vector4 color)
     {
-        var padding = new Vector2(8, 2) * ImGuiHelpers.GlobalScale;
+        var padding = PillPadding;
         var size = ImGui.CalcTextSize(text) + (padding * 2);
         var min = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();

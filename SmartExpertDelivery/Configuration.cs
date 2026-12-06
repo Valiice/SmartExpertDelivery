@@ -12,6 +12,8 @@ public class Configuration : IPluginConfiguration
 
     public bool OverlayOnRight { get; set; }
 
+    public HashSet<uint> AlwaysKeep { get; set; } = [];
+
     public static Configuration Load(IDalamudPluginInterface pluginInterface) =>
         pluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 

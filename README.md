@@ -26,11 +26,13 @@ Not on the official repo. Alternatively, build with `dotnet build SmartExpertDel
 
 The cheapest items go first. The run stops by itself when the list is empty, when the next item would take you over the seal cap, or when an item will not hand in.
 
-`/sed` opens the settings. With the Expert Delivery window closed, the settings window shows an estimate from your inventory and armoury chest.
+`/sed` opens the item list, with one tab for what will be delivered and one for what is kept. With the Expert Delivery window closed it shows an estimate from your inventory and armoury chest.
+
+Right-click an item in the list to always keep it, whatever the rules say. Right-click it again to stop.
 
 ## What is kept
 
-Each rule can be turned on or off in `/sed`.
+The cog in the list window opens the keep rules. Each rule shows how many items it keeps, or would keep if you ticked it. Click that number to show only those items.
 
 | Rule | Default | Keeps |
 |------|---------|-------|
@@ -39,6 +41,7 @@ Each rule can be turned on or off in `/sed`.
 | Only the best piece per slot | On | Delivers a piece the job rules would keep when you own a better item level piece for the same slot and equip level that the same jobs can wear. |
 | Jobs I have not unlocked | Off | Gear for locked jobs, counted from the job's starting level. |
 | Tomestone gear | Off | Gear bought with tomestones, and its augmented versions. |
+| Other exchange gear | Off | Gear traded for at an exchange vendor with anything but tomestones: PvP, primal, ultimate, raid token, hunt and scrip gear. |
 | Gear with materia | On | Gear with materia melded. Checked per item, so an unmelded copy of the same item is still delivered. |
 | Fully spiritbonded gear | On | Gear at 100% spiritbond, so you can extract its materia first. |
 | Gear set pieces | On | Gear saved in any of your gear sets. High quality and normal quality count as different items, and spare identical copies are delivered. |

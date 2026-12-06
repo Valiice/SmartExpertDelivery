@@ -1,9 +1,10 @@
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
+using SmartExpertDelivery.Core;
 
 namespace SmartExpertDelivery.Delivery;
 
-internal sealed record GearEntry(string Name, uint Icon, int EquipLevel, uint ItemLevel, uint Slot, int[] JobIndexes, bool IsTome, bool Meldable, uint Seals)
+internal sealed record GearEntry(string Name, uint Icon, int EquipLevel, uint ItemLevel, uint Slot, int[] JobIndexes, bool IsTome, bool IsExchange, bool Meldable, uint Seals)
 {
     private const uint RingSlot = 12;
 
@@ -18,7 +19,6 @@ internal sealed record GearEntry(string Name, uint Icon, int EquipLevel, uint It
 
 internal sealed class GearCatalog
 {
-    private const byte TomestoneCurrencyType = 16;
     private const int CategoryColumnsBeforeJobs = 1;
     private static readonly byte[] DeliverableRarities = [2, 3, 7];
 
@@ -26,7 +26,7 @@ internal sealed class GearCatalog
     private readonly ExcelSheet<Item> items = Services.DataManager.GetExcelSheet<Item>();
     private readonly ExcelSheet<GCSupplyDutyReward> rewards = Services.DataManager.GetExcelSheet<GCSupplyDutyReward>();
     private readonly ExcelSheet<RawRow> categories = Services.DataManager.GetExcelSheet<RawRow>(name: "ClassJobCategory");
-    private readonly Lazy<HashSet<uint>> tomeGear = new(FindTomeGear);
+    private readonly Lazy<(HashSet<uint> Tome, HashSet<uint> Exchange)> shopGear = new(FindShopGear);
 
     public ClassJob[] Jobs { get; } = [.. Services.DataManager.GetExcelSheet<ClassJob>().Where(j => j.ExpArrayIndex >= 0)];
 
@@ -48,27 +48,17 @@ internal sealed class GearCatalog
             .ToArray();
         var deliverable = item.EquipSlotCategory.RowId != 0 && item.Desynth != 0 && DeliverableRarities.Contains(item.Rarity);
         var seals = deliverable && this.rewards.TryGetRow(item.LevelItem.RowId, out var reward) ? reward.SealsExpertDelivery : 0;
-        return new GearEntry(item.Name.ExtractText(), item.Icon, item.LevelEquip, item.LevelItem.RowId, item.EquipSlotCategory.RowId, wearers, this.tomeGear.Value.Contains(itemId), item.MateriaSlotCount > 0, seals);
+        return new GearEntry(item.Name.ExtractText(), item.Icon, item.LevelEquip, item.LevelItem.RowId, item.EquipSlotCategory.RowId, wearers, this.shopGear.Value.Tome.Contains(itemId), this.shopGear.Value.Exchange.Contains(itemId), item.MateriaSlotCount > 0, seals);
     }
 
-    private static HashSet<uint> FindTomeGear()
+    private static (HashSet<uint> Tome, HashSet<uint> Exchange) FindShopGear()
     {
-        var shops = Services.DataManager.GetExcelSheet<SpecialShop>();
-        var tome = shops.Where(s => s.UseCurrencyType == TomestoneCurrencyType)
+        Trade[] trades = [.. Services.DataManager.GetExcelSheet<SpecialShop>()
             .SelectMany(s => s.Item)
-            .SelectMany(e => e.ReceiveItems)
-            .Select(r => r.Item.RowId)
-            .ToHashSet();
-
-        var augmentedFromTome = shops.Where(s => s.UseCurrencyType != TomestoneCurrencyType)
-            .SelectMany(s => s.Item)
-            .Where(e => e.ItemCosts.Any(c => c.ItemCost.RowId != 0 && tome.Contains(c.ItemCost.RowId)))
-            .SelectMany(e => e.ReceiveItems)
-            .Select(r => r.Item.RowId)
-            .ToList();
-
-        tome.UnionWith(augmentedFromTome);
-        tome.Remove(0);
-        return tome;
+            .Select(e => new Trade(
+                [.. e.ReceiveItems.Select(r => r.Item.RowId)],
+                [.. e.ItemCosts.Select(c => new Cost(c.ItemCost.RowId, c.CostType))]))];
+        var tome = TomeGear.Find(trades);
+        return (tome, TomeGear.FindOtherExchanged(trades, tome));
     }
 }

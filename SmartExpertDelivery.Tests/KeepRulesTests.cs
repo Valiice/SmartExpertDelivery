@@ -65,6 +65,31 @@ public class KeepRulesTests
         Assert.Equal(KeepReason.None, KeepRules.Check(gear, new KeepOptions { Spiritbond = false }));
     }
 
+    [Theory]
+    [InlineData(false, KeepReason.None)]
+    [InlineData(true, KeepReason.Exchange)]
+    public void ExchangeGearFollowsTheOption(bool exchangeGear, KeepReason expected) =>
+        Assert.Equal(expected, KeepRules.Check(new Gear(50, [new JobLevel(100, 1)], false, false, false, IsExchange: true), new KeepOptions { ExchangeGear = exchangeGear }));
+
+    [Theory]
+    [InlineData(1000, 3)]
+    [InlineData(600, 2)]
+    [InlineData(100, 0)]
+    public void HandInsFitCheapestFirstAndNeverReachTheCap(long room, int expected) =>
+        Assert.Equal(expected, SealCap.CountThatFit([300, 100, 200], room));
+
+    [Fact]
+    public void OnlyRulesThatAreOffAndMatchAreNamed() =>
+        Assert.Equal(
+            [KeepReason.Exchange],
+            KeepRules.RulesOffThatWouldKeep(new Gear(50, [new JobLevel(100, 1)], true, true, false, IsExchange: true), new KeepOptions { TomeGear = true }));
+
+    [Fact]
+    public void EveryMatchingRuleIsNamedWithEveryOptionOff() =>
+        Assert.Equal(
+            [KeepReason.Gearset, KeepReason.Materia, KeepReason.Tome, KeepReason.LowerJob, KeepReason.LockedJob],
+            KeepRules.RulesOffThatWouldKeep(new Gear(50, [new(1, 1), new(0, 1)], true, true, true), Off));
+
     [Fact]
     public void GearsetKeepsOneMatchingQualityCopyAndNoneOfTheOtherQuality() =>
         Assert.Equal([1], KeepRules.ListedCopiesGearsetsNeed(OneHqCopy, [NormalId, HqId, HqId], [NormalId, HqId, HqId]));

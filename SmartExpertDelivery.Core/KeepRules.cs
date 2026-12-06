@@ -7,6 +7,7 @@ public sealed class KeepOptions
     public bool BestOnly { get; set; } = true;
     public bool LockedJobs { get; set; }
     public bool TomeGear { get; set; }
+    public bool ExchangeGear { get; set; }
     public bool Materia { get; set; } = true;
     public bool Spiritbond { get; set; } = true;
     public bool Gearsets { get; set; } = true;
@@ -17,7 +18,7 @@ public readonly record struct JobLevel(int Level, int StartingLevel)
     public bool Locked => this.Level == 0;
 }
 
-public sealed record Gear(int EquipLevel, IReadOnlyList<JobLevel> Jobs, bool IsTome, bool HasMateria, bool InGearset, bool Outclassed = false, bool Spiritbonded = false);
+public sealed record Gear(int EquipLevel, IReadOnlyList<JobLevel> Jobs, bool IsTome, bool HasMateria, bool InGearset, bool Outclassed = false, bool Spiritbonded = false, bool IsExchange = false);
 
 public enum KeepReason
 {
@@ -26,8 +27,10 @@ public enum KeepReason
     Materia,
     Spiritbond,
     Tome,
+    Exchange,
     LowerJob,
     LockedJob,
+    Pinned,
 }
 
 public static class KeepRules
@@ -42,14 +45,42 @@ public static class KeepRules
             return KeepReason.Spiritbond;
         if (options.TomeGear && gear.IsTome)
             return KeepReason.Tome;
+        if (options.ExchangeGear && gear.IsExchange)
+            return KeepReason.Exchange;
         if (options.BestOnly && gear.Outclassed)
             return KeepReason.None;
-        if (options.LowerJobs && gear.Jobs.Any(j => !j.Locked && StillNeeds(j.Level, gear.EquipLevel, options.SameLevel)))
+        if (options.LowerJobs && NeededByLowerJob(gear, options))
             return KeepReason.LowerJob;
-        if (options.LockedJobs && gear.Jobs.Any(j => j.Locked && j.StartingLevel <= gear.EquipLevel))
+        if (options.LockedJobs && NeededByLockedJob(gear))
             return KeepReason.LockedJob;
         return KeepReason.None;
     }
+
+    public static IEnumerable<KeepReason> RulesOffThatWouldKeep(Gear gear, KeepOptions options)
+    {
+        if (!options.Gearsets && gear.InGearset)
+            yield return KeepReason.Gearset;
+        if (!options.Materia && gear.HasMateria)
+            yield return KeepReason.Materia;
+        if (!options.Spiritbond && gear.Spiritbonded)
+            yield return KeepReason.Spiritbond;
+        if (!options.TomeGear && gear.IsTome)
+            yield return KeepReason.Tome;
+        if (!options.ExchangeGear && gear.IsExchange)
+            yield return KeepReason.Exchange;
+        if (options.BestOnly && gear.Outclassed)
+            yield break;
+        if (!options.LowerJobs && NeededByLowerJob(gear, options))
+            yield return KeepReason.LowerJob;
+        if (!options.LockedJobs && NeededByLockedJob(gear))
+            yield return KeepReason.LockedJob;
+    }
+
+    private static bool NeededByLowerJob(Gear gear, KeepOptions options) =>
+        gear.Jobs.Any(j => !j.Locked && StillNeeds(j.Level, gear.EquipLevel, options.SameLevel));
+
+    private static bool NeededByLockedJob(Gear gear) =>
+        gear.Jobs.Any(j => j.Locked && j.StartingLevel <= gear.EquipLevel);
 
     public static HashSet<int> ListedCopiesGearsetsNeed(IReadOnlyDictionary<uint, int> needed, IReadOnlyList<uint> owned, IReadOnlyList<uint> listed)
     {

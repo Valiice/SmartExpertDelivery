@@ -24,13 +24,14 @@ public sealed class Plugin : IDalamudPlugin
         this.runner = new DeliveryRunner(config, new GearCatalog());
         this.mainWindow = new MainWindow(config, this.runner);
         this.windowSystem.AddWindow(this.mainWindow);
+        this.windowSystem.AddWindow(this.mainWindow.Settings);
         this.windowSystem.AddWindow(new DeliveryOverlay(config, this.runner));
 
         try
         {
             pluginInterface.UiBuilder.Draw += this.windowSystem.Draw;
             pluginInterface.UiBuilder.OpenMainUi += this.OpenMain;
-            pluginInterface.UiBuilder.OpenConfigUi += this.OpenMain;
+            pluginInterface.UiBuilder.OpenConfigUi += this.OpenSettings;
             Services.Framework.Update += this.OnUpdate;
             Services.CommandManager.AddHandler(CommandName, new CommandInfo((_, _) => this.mainWindow.Toggle())
             {
@@ -50,13 +51,15 @@ public sealed class Plugin : IDalamudPlugin
     {
         Services.CommandManager.RemoveHandler(CommandName);
         Services.Framework.Update -= this.OnUpdate;
-        Services.PluginInterface.UiBuilder.OpenConfigUi -= this.OpenMain;
+        Services.PluginInterface.UiBuilder.OpenConfigUi -= this.OpenSettings;
         Services.PluginInterface.UiBuilder.OpenMainUi -= this.OpenMain;
         Services.PluginInterface.UiBuilder.Draw -= this.windowSystem.Draw;
         this.windowSystem.RemoveAllWindows();
     }
 
     private void OpenMain() => this.mainWindow.IsOpen = true;
+
+    private void OpenSettings() => this.mainWindow.IsOpen = this.mainWindow.Settings.IsOpen = true;
 
     private void OnUpdate(IFramework framework)
     {
