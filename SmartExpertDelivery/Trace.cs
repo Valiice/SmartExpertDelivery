@@ -13,17 +13,23 @@ internal static class Trace
     public static void Start()
     {
         Enabled = Services.PluginInterface.IsDev;
-        if (!Enabled)
-            return;
-
+        var rotated = System.IO.Path.ChangeExtension(Path, ".old.log");
         try
         {
-            if (File.Exists(Path) && new FileInfo(Path).Length > MaxBytes)
-                File.Move(Path, System.IO.Path.ChangeExtension(Path, ".old.log"), overwrite: true);
+            if (!Enabled)
+            {
+                // Versions up to 1.4.0 traced for everyone, so an installed copy clears what they left behind.
+                File.Delete(Path);
+                File.Delete(rotated);
+            }
+            else if (File.Exists(Path) && new FileInfo(Path).Length > MaxBytes)
+            {
+                File.Move(Path, rotated, overwrite: true);
+            }
         }
-        catch (IOException e)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Services.Log.Warning(e, "Could not rotate the Smart Expert Delivery trace");
+            Services.Log.Warning(e, "Could not tidy the Smart Expert Delivery trace");
         }
     }
 
