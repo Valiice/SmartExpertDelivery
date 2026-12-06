@@ -21,6 +21,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         pluginInterface.Create<Services>();
         var config = Configuration.Load(pluginInterface);
+        Trace.Start();
         this.runner = new DeliveryRunner(config, new GearCatalog());
         this.mainWindow = new MainWindow(config, this.runner);
         this.windowSystem.AddWindow(this.mainWindow);

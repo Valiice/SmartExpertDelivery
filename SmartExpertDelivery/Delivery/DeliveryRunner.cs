@@ -160,7 +160,7 @@ internal sealed class DeliveryRunner(Configuration config, GearCatalog catalog)
     private void TraceListsOnChange()
     {
         var counts = (this.deliverable.Count, this.kept.Count);
-        if (this.Running || counts == this.tracedCounts)
+        if (!Trace.Enabled || this.Running || counts == this.tracedCounts)
             return;
         this.tracedCounts = counts;
 
@@ -212,7 +212,8 @@ internal sealed class DeliveryRunner(Configuration config, GearCatalog catalog)
             return;
         }
 
-        Trace.Event($"hand in [{next.Entry.Index}] {next.Name} ({next.Entry.Item.Container} slot {next.Entry.Item.Slot}) for {next.Entry.Seals}, attempt {this.attempts + 1}, {this.entries.Count} listed, room for {room}");
+        if (Trace.Enabled)
+            Trace.Event($"hand in [{next.Entry.Index}] {next.Name} ({next.Entry.Item.Container} slot {next.Entry.Item.Slot}) for {next.Entry.Seals}, attempt {this.attempts + 1}, {this.entries.Count} listed, room for {room}");
         SupplyList.HandIn(next.Entry.Index);
     }
 }
