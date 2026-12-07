@@ -28,20 +28,20 @@ internal sealed class SettingsWindow : Window
 
     public override void PreDraw()
     {
-        // Sits left of the main card, or right of both it and the delivery window when there is no room.
+        // Sits right of the main card and the delivery window, or left of both when that would run off screen.
         var gap = MainWindow.DockGap * ImGuiHelpers.GlobalScale;
         var card = this.main.DrawnPosition;
-        var left = card.X - gap - this.size.X;
+        var left = card.X;
         var right = card.X + this.main.DrawnSize.X;
         if (SupplyList.IsOpen)
         {
             var list = SupplyList.Position.X;
+            left = Math.Min(left, list);
             right = Math.Max(right, list + SupplyList.Width);
-            if (card.X > list)
-                left = -1;
         }
 
-        this.Position = new Vector2(left >= 0 ? left : right + gap, card.Y);
+        var fits = right + gap + this.size.X <= ImGui.GetIO().DisplaySize.X;
+        this.Position = new Vector2(fits ? right + gap : left - gap - this.size.X, card.Y);
         Theme.PushWindow();
     }
 
@@ -86,6 +86,7 @@ internal sealed class SettingsWindow : Window
         ImGui.Separator();
         ImGui.TextColored(Theme.Muted, "DISPLAY");
         this.Toggle("Show the Deliver button on the right", this.config.OverlayOnRight, v => this.config.OverlayOnRight = v, "Moves it to the right corner of the Expert Delivery window, out of the way of other plugins' buttons.");
+        this.Toggle("Show which unticked rule would keep an item", this.config.ShowRulesOff, v => this.config.ShowRulesOff = v, "The tags like \"lower job off\" on items that will be delivered.");
         ImGui.PopStyleColor(2);
     }
 

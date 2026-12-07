@@ -16,8 +16,8 @@ internal sealed class MainWindow : Window
 
     private const string SupportLink = "https://ko-fi.com/valiice";
     private const float MinWidth = 420;
+    private const float CompactWidth = 360;
     private const float IconSize = 32;
-    private const float ListWidth = 392;
     private const float MaxListHeight = 640;
 
     private static readonly Vector4 Purple = new(0.74f, 0.58f, 0.98f, 1f);
@@ -33,6 +33,7 @@ internal sealed class MainWindow : Window
     private readonly DeliveryRunner runner;
     private float listHeight = float.MaxValue;
     private float supportWidth;
+    private float widestRow;
     private bool showKept;
     private KeepReason only;
     private string onlyText = string.Empty;
@@ -44,7 +45,6 @@ internal sealed class MainWindow : Window
         this.config = config;
         this.runner = runner;
         this.Settings = new SettingsWindow(config, runner, this);
-        this.SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(MinWidth, 0), MaximumSize = new Vector2(float.MaxValue) };
     }
 
     public SettingsWindow Settings { get; }
@@ -92,6 +92,9 @@ internal sealed class MainWindow : Window
             this.PositionCondition = ImGuiCond.Always;
         }
 
+        // Dalamud scales the constraints itself, so the measured row goes back to unscaled pixels.
+        var width = Math.Max(this.config.ShowRulesOff ? MinWidth : CompactWidth, this.widestRow / ImGuiHelpers.GlobalScale);
+        this.SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(width, 0), MaximumSize = new Vector2(width, float.MaxValue) };
         Theme.PushWindow();
     }
 
@@ -122,7 +125,7 @@ internal sealed class MainWindow : Window
         this.DrawSealSummary();
         this.DrawTabs();
         var scale = ImGuiHelpers.GlobalScale;
-        if (ImGui.BeginChild("items", new Vector2(Math.Max(ListWidth * scale, ImGui.GetContentRegionAvail().X), Math.Min(this.listHeight, MaxListHeight * scale))))
+        if (ImGui.BeginChild("items", new Vector2(ImGui.GetContentRegionAvail().X, Math.Min(this.listHeight, MaxListHeight * scale))))
         {
             this.ItemList(this.showKept ? this.runner.Kept : this.runner.Deliverable);
             this.listHeight = ImGui.GetCursorPosY();
@@ -213,6 +216,8 @@ internal sealed class MainWindow : Window
     {
         var scale = ImGuiHelpers.GlobalScale;
         var shown = 0;
+        var style = ImGui.GetStyle();
+        var chrome = style.ScrollbarSize + (2 * style.WindowPadding.X) - ImGui.GetWindowPos().X;
         foreach (var item in items)
         {
             if (!this.Shows(item))
@@ -225,11 +230,12 @@ internal sealed class MainWindow : Window
             ImGui.SameLine();
             ImGui.BeginGroup();
             ImGui.TextColored(Theme.Bright, item.Name);
+            this.widestRow = Math.Max(this.widestRow, ImGui.GetItemRectMax().X + chrome);
             if (item.Reason == KeepReason.None)
                 Theme.Pill(ItemText.Seals(item), Theme.Green);
             else
                 Theme.Pill(ItemText.Reason(item), RuleColor(item.Reason));
-            foreach (var rule in item.RulesOff)
+            foreach (var rule in this.config.ShowRulesOff ? item.RulesOff : [])
             {
                 var text = ItemText.RuleOff(rule);
                 ImGui.SameLine();

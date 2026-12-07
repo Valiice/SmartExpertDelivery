@@ -50,7 +50,7 @@ internal sealed class DeliveryOverlay : Window
             ImGui.EndDisabled();
         }
 
-        ListTooltip(deliverable, ItemText.Delivered);
+        ListTooltip(deliverable, this.config.ShowRulesOff ? ItemText.DeliveredWithRulesOff : ItemText.Delivered);
 
         ImGui.SameLine();
         ImGui.TextColored(Theme.Muted, $"{this.runner.Kept.Count} kept");

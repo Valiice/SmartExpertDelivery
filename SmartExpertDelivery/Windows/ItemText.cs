@@ -5,8 +5,10 @@ namespace SmartExpertDelivery.Windows;
 
 internal static class ItemText
 {
-    public static string Delivered(DeliveryItem item) =>
-        item.RulesOff.Length == 0 ? $"{item.Name}: {Seals(item)}" : $"{item.Name}: {Seals(item)}, {string.Join(", ", item.RulesOff.Select(RuleOff))}";
+    public static string Delivered(DeliveryItem item) => $"{item.Name}: {Seals(item)}";
+
+    public static string DeliveredWithRulesOff(DeliveryItem item) =>
+        item.RulesOff.Length == 0 ? Delivered(item) : $"{Delivered(item)}, {string.Join(", ", item.RulesOff.Select(RuleOff))}";
 
     public static string Kept(DeliveryItem item) => $"{item.Name}: {Reason(item)}";
 
