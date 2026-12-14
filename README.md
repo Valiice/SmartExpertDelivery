@@ -5,6 +5,7 @@
 [![GitHub License](https://img.shields.io/github/license/Valiice/SmartExpertDelivery?style=flat-square&color=orange)](LICENSE.md)
 [![GitHub Issues](https://img.shields.io/github/issues/Valiice/SmartExpertDelivery?style=flat-square)](https://github.com/Valiice/SmartExpertDelivery/issues)
 [![Download Latest Zip](https://img.shields.io/badge/Download-Latest%20Zip-blue?style=flat-square)](https://github.com/Valiice/SmartExpertDelivery/releases/latest/download/SmartExpertDelivery.zip)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/qbadS6APu8)
 
 Expert delivery that keeps the gear you still need.
 
