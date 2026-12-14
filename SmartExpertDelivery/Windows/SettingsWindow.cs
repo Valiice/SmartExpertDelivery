@@ -87,6 +87,7 @@ internal sealed class SettingsWindow : Window
         ImGui.TextColored(Theme.Muted, "DISPLAY");
         this.Toggle("Show the Deliver button on the right", this.config.OverlayOnRight, v => this.config.OverlayOnRight = v, "Moves it to the right corner of the Expert Delivery window, out of the way of other plugins' buttons.");
         this.Toggle("Show which unticked rule would keep an item", this.config.ShowRulesOff, v => this.config.ShowRulesOff = v, "The tags like \"lower job off\" on items that will be delivered.");
+        this.Toggle("Show Support and Discord buttons", this.config.ShowHeaderLinks, v => this.config.ShowHeaderLinks = v, "The Support and Discord buttons in the header of the main window.");
         ImGui.PopStyleColor(2);
     }
 

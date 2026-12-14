@@ -33,6 +33,8 @@ internal sealed class MainWindow : Window
     private readonly DeliveryRunner runner;
     private float listHeight = float.MaxValue;
     private float supportWidth;
+    private float discordWidth;
+    private float headerWidth;
     private float widestRow;
     private bool showKept;
     private KeepReason only;
@@ -93,7 +95,7 @@ internal sealed class MainWindow : Window
         }
 
         // Dalamud scales the constraints itself, so the measured row goes back to unscaled pixels.
-        var width = Math.Max(this.config.ShowRulesOff ? MinWidth : CompactWidth, this.widestRow / ImGuiHelpers.GlobalScale);
+        var width = Math.Max(this.config.ShowRulesOff ? MinWidth : CompactWidth, Math.Max(this.widestRow, this.headerWidth) / ImGuiHelpers.GlobalScale);
         this.SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(width, 0), MaximumSize = new Vector2(width, float.MaxValue) };
         Theme.PushWindow();
     }
@@ -115,6 +117,17 @@ internal sealed class MainWindow : Window
         this.DrawnPosition = ImGui.GetWindowPos();
         this.DrawnSize = ImGui.GetWindowSize();
         this.DrawHeader();
+
+        if (!this.config.DiscordNoticeDismissed)
+        {
+            DiscordNotice.Draw(
+                this.config,
+                "We now have a Discord!",
+                "Help, ideas and release news for all of Vali's plugins.",
+                "Join",
+                ImGui.GetContentRegionAvail().X,
+                markNew: false);
+        }
 
         if (this.runner.ItemCount == 0)
         {
@@ -150,19 +163,35 @@ internal sealed class MainWindow : Window
         ImGui.PushFont(UiBuilder.IconFont);
         var width = ImGui.CalcTextSize(cog).X + ImGui.CalcTextSize(times).X + (style.FramePadding.X * 4) + style.ItemSpacing.X;
         ImGui.PopFont();
-        if (this.supportWidth > 0)
-            width += this.supportWidth + style.ItemSpacing.X;
+        var links = this.config.ShowHeaderLinks;
+        if (links && this.supportWidth > 0)
+            width += this.supportWidth + this.discordWidth + (style.ItemSpacing.X * 2);
 
-        ImGui.SameLine(ImGui.GetWindowWidth() - style.WindowPadding.X - width);
-        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Coffee, "Support", Support, SupportActive, SupportHovered))
-            Dalamud.Utility.Util.OpenLink(SupportLink);
-        this.supportWidth = ImGui.GetItemRectSize().X;
         ImGui.SameLine();
+        // The window widens to fit the header when the title and buttons would overlap.
+        this.headerWidth = ImGui.GetCursorPosX() + width + style.WindowPadding.X;
+        ImGui.SameLine(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowWidth() - style.WindowPadding.X - width));
+        if (links)
+            this.DrawLinks();
         if (Theme.HeaderButton(cog, "Keep rules"))
             this.Settings.Toggle();
         ImGui.SameLine();
         if (Theme.HeaderButton(times, "Hide. /sed brings it back."))
             this.IsOpen = false;
+    }
+
+    private void DrawLinks()
+    {
+        if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.Coffee, "Support", Support, SupportActive, SupportHovered))
+            Dalamud.Utility.Util.OpenLink(SupportLink);
+        this.supportWidth = ImGui.GetItemRectSize().X;
+        ImGui.SameLine();
+        if (Theme.DiscordButton("Discord"))
+            Dalamud.Utility.Util.OpenLink(Theme.DiscordLink);
+        this.discordWidth = ImGui.GetItemRectSize().X;
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(Theme.DiscordHint);
+        ImGui.SameLine();
     }
 
     private void DrawSealSummary()
