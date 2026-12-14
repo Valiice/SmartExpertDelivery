@@ -51,6 +51,12 @@ The cog in the list window opens the keep rules. Each rule shows how many items 
 - Only the Expert Delivery tab is handled. Supply and provisioning missions are left alone.
 - The plugin reads the delivery list straight from the game's memory, so a game patch can break it until the plugin is updated. When the list cannot be read, the button does not appear.
 
+## Help and support
+
+Questions, bug reports and ideas are welcome on Discord: [join Vali's Plugins](https://discord.gg/qbadS6APu8).
+
+The plugin is free and stays free. If you want to say thanks, you can [buy me a coffee on Ko-fi](https://ko-fi.com/valiice). A donation is only a thank-you and buys nothing extra.
+
 ## License & Copyright
 
 Copyright © 2026 Valiice
